@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>太空识字大冒险</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Helvetica Neue',sans-serif; background:#f5f4f0; min-height:100vh; display:flex; justify-content:center; align-items:flex-start; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #root { width:100%; max-width:500px; padding:1rem; }
+  @keyframes pop { 0%{transform:scale(1)} 50%{transform:scale(1.15)} 100%{transform:scale(1)} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%,75%{transform:translateX(-10px)} 50%{transform:translateX(10px)} }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .btn-opt { border:2.5px solid; border-radius:18px; cursor:pointer; font-family:inherit; transition:transform .1s; user-select:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; touch-action:manipulation; }
+  .btn-opt:active { transform:scale(.93); }
+  .correct-anim { animation:pop .4s ease; }
+  .wrong-anim { animation:shake .45s ease; }
+  .card { background:#fff; border-radius:20px; padding:1.5rem; text-align:center; box-shadow:0 2px 12px rgba(0,0,0,.07); }
+  .progress-bar { height:8px; background:#e5e3dc; border-radius:99px; overflow:hidden; margin-bottom:1.25rem; }
+  .progress-fill { height:100%; background:#534AB7; border-radius:99px; transition:width .4s; }
+  .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem; }
+  .score-badge { background:#fff; border:1.5px solid #ddd; padding:5px 14px; border-radius:20px; font-size:14px; color:#555; font-weight:500; }
+  .level-badge { background:#EEEDFE; color:#3C3489; padding:5px 14px; border-radius:20px; font-size:14px; font-weight:500; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:1rem; }
+  .feedback { text-align:center; padding:.8rem; font-size:16px; font-weight:500; border-radius:12px; margin-top:.75rem; animation:fadeIn .3s ease; }
+  .feedback.ok { background:#EAF3DE; color:#27500A; }
+  .feedback.no { background:#FCEBEB; color:#A32D2D; }
+  .done-screen { text-align:center; padding:2rem 1rem; animation:fadeIn .5s ease; }
+  .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; max-width:280px; margin:1.5rem auto; }
+  .stat-card { background:#fff; border-radius:14px; padding:1rem; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  .stat-label { font-size:12px; color:#888; margin-bottom:4px; }
+  .stat-val { font-size:28px; font-weight:600; color:#222; }
+  .restart-btn { font-size:17px; font-weight:500; padding:14px 36px; border-radius:14px; border:2px solid #ddd; background:#fff; color:#333; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  .restart-btn:active { transform:scale(.97); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const ALL=[
+  {c:'烧',h:'🔥 火烤的食物',p:'shāo'},{c:'茄',h:'🍆 紫色蔬菜',p:'qié'},
+  {c:'烤',h:'🍗 烤鸡腿',p:'kǎo'},{c:'鸭',h:'🦆 嘎嘎叫',p:'yā'},
+  {c:'肉',h:'🥩 好吃的肉',p:'ròu'},{c:'鸡',h:'🐔 公鸡',p:'jī'},
+  {c:'蛋',h:'🥚 鸡蛋',p:'dàn'},{c:'炒',h:'🍳 炒菜',p:'chǎo'},
+  {c:'饭',h:'🍚 吃饭啦',p:'fàn'},{c:'菜',h:'🥦 蔬菜',p:'cài'},
+  {c:'甘',h:'🍯 甜甜的',p:'gān'},{c:'甜',h:'🍭 好甜',p:'tián'},
+  {c:'桃',h:'🍑 桃子',p:'táo'},{c:'杏',h:'🌸 杏花',p:'xìng'},
+  {c:'柳',h:'🌿 柳树',p:'liǔ'},{c:'荷',h:'🪷 荷花',p:'hé'},
+  {c:'莲',h:'🌺 莲花',p:'lián'},{c:'湖',h:'🏞️ 大湖',p:'hú'},
+  {c:'雷',h:'⛈️ 打雷了',p:'léi'},{c:'乌',h:'🦅 乌鸦',p:'wū'},
+  {c:'彩',h:'🌈 彩虹',p:'cǎi'},{c:'森',h:'🌳 森林',p:'sēn'},
+  {c:'碧',h:'💎 碧蓝',p:'bì'},{c:'绿',h:'💚 绿色',p:'lǜ'},
+  {c:'岭',h:'⛰️ 山岭',p:'lǐng'},{c:'泉',h:'💧 泉水',p:'quán'},
+  {c:'蓝',h:'💙 蓝色',p:'lán'},{c:'浓',h:'☁️ 浓浓的',p:'nóng'},
+  {c:'黑',h:'⚫ 黑色',p:'hēi'},{c:'景',h:'🏔️ 风景',p:'jǐng'},
+  {c:'姑',h:'👩 姑姑',p:'gū'},{c:'娘',h:'👩 姑娘',p:'niáng'},
+  {c:'妹',h:'👧 妹妹',p:'mèi'},{c:'姨',h:'👩 阿姨',p:'yí'},
+  {c:'弟',h:'👦 弟弟',p:'dì'},{c:'母',h:'👩 妈妈',p:'mǔ'},
+  {c:'伯',h:'👴 伯伯',p:'bó'},{c:'叔',h:'👨 叔叔',p:'shū'},
+  {c:'祖',h:'👴 祖父',p:'zǔ'},
+  {c:'洗',h:'🚿 洗手',p:'xǐ'},{c:'澡',h:'🛁 洗澡',p:'zǎo'},
+  {c:'剪',h:'✂️ 剪刀',p:'jiǎn'},{c:'荡',h:'🎠 荡秋千',p:'dàng'},
+  {c:'摘',h:'🌸 摘花',p:'zhāi'},{c:'帮',h:'🤝 帮助',p:'bāng'},
+  {c:'冲',h:'💨 冲出去',p:'chōng'},{c:'搬',h:'📦 搬家',p:'bān'},
+  {c:'买',h:'🛒 买东西',p:'mǎi'},{c:'卖',h:'💰 卖东西',p:'mài'},
+  {c:'游',h:'🏊 游泳',p:'yóu'},{c:'望',h:'👀 望远处',p:'wàng'},
+  {c:'洒',h:'💧 洒水',p:'sǎ'},{c:'摆',h:'🪴 摆放',p:'bǎi'},
+  {c:'丢',h:'📦 丢失',p:'diū'},{c:'寻',h:'🔍 寻找',p:'xún'},
+  {c:'拉',h:'🤝 拉手',p:'lā'},{c:'抢',h:'🏃 争着抢',p:'qiǎng'},
+  {c:'掏',h:'👜 掏出来',p:'tāo'},{c:'指',h:'👆 手指',p:'zhǐ'},
+  {c:'换',h:'🔄 交换',p:'huàn'},{c:'掉',h:'⬇️ 掉落',p:'diào'},
+  {c:'迎',h:'👐 欢迎',p:'yíng'},{c:'冒',h:'🌋 冒出来',p:'mào'},
+  {c:'留',h:'🏠 留下',p:'liú'},{c:'破',h:'💥 破碎',p:'pò'},
+  {c:'消',h:'💨 消失',p:'xiāo'},{c:'吐',h:'😮 吐出',p:'tù'},
+  {c:'桌',h:'🪑 桌子',p:'zhuō'},{c:'杯',h:'☕ 杯子',p:'bēi'},
+  {c:'伞',h:'☂️ 雨伞',p:'sǎn'},{c:'药',h:'💊 吃药',p:'yào'},
+  {c:'桶',h:'🪣 水桶',p:'tǒng'},{c:'扇',h:'🪭 扇子',p:'shàn'},
+  {c:'室',h:'🚪 教室',p:'shì'},{c:'布',h:'🧵 布料',p:'bù'},
+  {c:'店',h:'🏪 商店',p:'diàn'},{c:'图',h:'🗺️ 地图',p:'tú'},
+  {c:'课',h:'📚 上课',p:'kè'},{c:'礼',h:'🎁 礼物',p:'lǐ'},
+  {c:'具',h:'🔧 工具',p:'jù'},{c:'针',h:'🪡 针线',p:'zhēn'},
+  {c:'弓',h:'🏹 弓箭',p:'gōng'},{c:'钻',h:'💎 钻石',p:'zuàn'},
+  {c:'暖',h:'☀️ 温暖',p:'nuǎn'},{c:'梦',h:'💭 做梦',p:'mèng'},
+  {c:'安',h:'😊 安全',p:'ān'},{c:'幸',h:'🍀 幸运',p:'xìng'},
+  {c:'痛',h:'😢 很痛',p:'tòng'},{c:'慢',h:'🐢 慢慢走',p:'màn'},
+  {c:'温',h:'🌡️ 温暖',p:'wēn'},{c:'满',h:'🥛 满了',p:'mǎn'},
+  {c:'害',h:'😱 害怕',p:'hài'},{c:'疲',h:'😴 疲劳',p:'pí'},
+  {c:'蛙',h:'🐸 青蛙',p:'wā'},{c:'兔',h:'🐰 兔子',p:'tù'},
+  {c:'屁',h:'💨 放屁',p:'pì'},{c:'尿',h:'🚽 尿尿',p:'niào'},
+  {c:'屎',h:'💩 大便',p:'shǐ'},{c:'净',h:'🧹 干净',p:'jìng'},
+  {c:'世',h:'🌍 世界',p:'shì'},{c:'界',h:'🌏 边界',p:'jiè'},
+  {c:'赛',h:'🏆 比赛',p:'sài'},{c:'街',h:'🏙️ 街道',p:'jiē'},
+  {c:'岛',h:'🏝️ 岛屿',p:'dǎo'},{c:'州',h:'🗺️ 地方',p:'zhōu'},
+  {c:'华',h:'🇨🇳 中华',p:'huá'},{c:'族',h:'👨‍👩‍👧‍👦 民族',p:'zú'},
+  {c:'谊',h:'🤝 友谊',p:'yì'},{c:'齐',h:'👥 整齐',p:'qí'},
+  {c:'奋',h:'💪 奋斗',p:'fèn'},{c:'团',h:'👥 团结',p:'tuán'},
+  {c:'热',h:'🌡️ 很热',p:'rè'},{c:'闹',h:'🎉 热闹',p:'nào'},
+  {c:'峡',h:'🏔️ 峡谷',p:'xiá'},{c:'贝',h:'🐚 贝壳',p:'bèi'},
+  {c:'壳',h:'🐚 硬壳',p:'ké'},{c:'甲',h:'🐢 甲壳',p:'jiǎ'},
+  {c:'骨',h:'🦴 骨头',p:'gǔ'},{c:'钱',h:'💰 钱',p:'qián'},
+  {c:'币',h:'🪙 硬币',p:'bì'},{c:'财',h:'💎 财富',p:'cái'},
+  {c:'购',h:'🛒 购物',p:'gòu'},{c:'诗',h:'📖 写诗',p:'shī'},
+  {c:'童',h:'👦 儿童',p:'tóng'},{c:'丝',h:'🧵 丝线',p:'sī'},
+  {c:'苹',h:'🍎 苹果',p:'píng'},{c:'精',h:'✨ 精灵',p:'jīng'},
+  {c:'灵',h:'🧚 精灵',p:'líng'},{c:'新',h:'🆕 新的',p:'xīn'},
+  {c:'功',h:'🏆 成功',p:'gōng'},{c:'忆',h:'💭 回忆',p:'yì'},
+  {c:'根',h:'🌱 树根',p:'gēn'},{c:'最',h:'🥇 最好',p:'zuì'},
+  {c:'完',h:'✅ 完成',p:'wán'},{c:'整',h:'✅ 整齐',p:'zhěng'},
+  {c:'怎',h:'❓ 怎么',p:'zěn'},{c:'由',h:'🔓 自由',p:'yóu'},
+  {c:'觉',h:'😴 睡觉',p:'jué'},{c:'值',h:'💰 值得',p:'zhí'},
+  {c:'艰',h:'💪 艰难',p:'jiān'},{c:'炎',h:'🔥 炎热',p:'yán'},
+  {c:'此',h:'👉 此处',p:'cǐ'},{c:'贴',h:'📌 贴纸',p:'tiē'},
+  {c:'舟',h:'⛵ 小船',p:'zhōu'},{c:'敬',h:'🙏 尊敬',p:'jìng'},
+  {c:'麦',h:'🌾 小麦',p:'mài'},{c:'突',h:'💥 突然',p:'tū'},
+  {c:'穷',h:'😢 贫穷',p:'qióng'},{c:'结',h:'🎀 结果',p:'jié'},
+  {c:'教',h:'📚 教书',p:'jiāo'},{c:'记',h:'📝 记住',p:'jì'},
+  {c:'愿',h:'🙏 愿望',p:'yuàn'},{c:'该',h:'👆 应该',p:'gāi'},
+  {c:'刻',h:'⏱️ 时刻',p:'kè'},{c:'围',h:'⭕ 围绕',p:'wéi'},
+  {c:'句',h:'📝 句子',p:'jù'},{c:'合',h:'🤝 合作',p:'hé'},
+  {c:'使',h:'👆 使用',p:'shǐ'},{c:'劲',h:'💪 用劲',p:'jìn'},
+  {c:'恋',h:'❤️ 留恋',p:'liàn'},{c:'求',h:'🙏 请求',p:'qiú'},
+  {c:'便',h:'🚶 方便',p:'biàn'},{c:'戏',h:'🎭 游戏',p:'xì'},
+  {c:'趁',h:'⏰ 趁早',p:'chèn'},{c:'递',h:'📦 传递',p:'dì'},
+  {c:'认',h:'👀 认识',p:'rèn'},{c:'鲜',h:'🌟 新鲜',p:'xiān'},
+  {c:'员',h:'👨‍💼 人员',p:'yuán'},{c:'原',h:'🌾 原野',p:'yuán'},
+  {c:'锋',h:'⚔️ 先锋',p:'fēng'},{c:'昨',h:'📅 昨天',p:'zuó'},
+  {c:'弯',h:'〰️ 弯曲',p:'wān'},{c:'背',h:'🎒 背包',p:'bēi'},
+  {c:'味',h:'👃 味道',p:'wèi'},{c:'劳',h:'💪 劳动',p:'láo'},
+  {c:'波',h:'🌊 波浪',p:'bō'},{c:'纹',h:'🌀 花纹',p:'wén'},
+  {c:'式',h:'📐 方式',p:'shì'},{c:'简',h:'✂️ 简单',p:'jiǎn'},
+  {c:'类',h:'📂 种类',p:'lèi'},{c:'植',h:'🌱 植物',p:'zhí'},
+  {c:'导',h:'📍 引导',p:'dǎo'},{c:'永',h:'♾️ 永远',p:'yǒng'},
+  {c:'特',h:'⭐ 特别',p:'tè'},{c:'积',h:'📚 积累',p:'jī'},
+  {c:'失',h:'😢 失去',p:'shī'},{c:'容',h:'😊 容易',p:'róng'},
+  {c:'遇',h:'🤝 遇到',p:'yù'},{c:'决',h:'✊ 决定',p:'jué'},
+  {c:'定',h:'✅ 确定',p:'dìng'},{c:'终',h:'🏁 终于',p:'zhōng'},
+  {c:'倒',h:'🙃 倒下',p:'dào'},{c:'籽',h:'🌱 种子',p:'zǐ'},
+  {c:'啊',h:'😮 啊！',p:'ā'},{c:'复',h:'🔄 复习',p:'fù'},
+  {c:'哈',h:'😄 哈哈笑',p:'hā'},{c:'嘻',h:'😄 嘻嘻',p:'xī'},
+  {c:'匹',h:'🐴 一匹马',p:'pǐ'},{c:'格',h:'📐 格子',p:'gé'},
+  {c:'注',h:'✏️ 注意',p:'zhù'},{c:'引',h:'🎣 引导',p:'yǐn'},
+  {c:'牢',h:'🔒 牢固',p:'láo'},{c:'告',h:'📢 告诉',p:'gào'},
+  {c:'筋',h:'💪 肌肉',p:'jīn'},{c:'堆',h:'📚 一堆',p:'duī'},
+  {c:'妆',h:'💄 化妆',p:'zhuāng'},{c:'仔',h:'🐣 仔细',p:'zǎi'},
+  {c:'周',h:'📅 周末',p:'zhōu'},{c:'峡',h:'🏔️ 峡谷',p:'xiá'},
+];
+
+const COLORS=[
+  {bg:'#EAF3DE',border:'#639922',text:'#27500A'},
+  {bg:'#E6F1FB',border:'#378ADD',text:'#0C447C'},
+  {bg:'#FAEEDA',border:'#EF9F27',text:'#633806'},
+  {bg:'#EEEDFE',border:'#7F77DD',text:'#3C3489'},
+];
+
+function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+function getOpts(cur,all){return shuffle([cur,...shuffle(all.filter(x=>x.c!==cur.c)).slice(0,3)]);}
+
+let deck=shuffle([...ALL]),idx=0,score=0,lives=3,chosen=null,phase='playing',opts=getOpts(deck[0],ALL),streak=0;
+
+function hearts(){let h='';for(let i=0;i<3;i++)h+=`<span style="font-size:24px;">${i<lives?'❤️':'🤍'}</span>`;return h;}
+
+function render(){
+  const R=document.getElementById('root');
+  if(phase==='done'){
+    const pct=Math.round(score/deck.length*100);
+    const msg=score===deck.length?'完美！全部答对，你是识字小天才！':score>deck.length*.8?'太棒了！继续练习就能全对！':score>deck.length*.5?'不错！多玩几次就会记住！':'加油！多玩几次就会越来越好！';
+    R.innerHTML=`<div class="done-screen">
+      <div style="font-size:80px;margin-bottom:.5rem;">🚀</div>
+      <h1 style="font-size:24px;font-weight:600;color:#222;margin-bottom:.5rem;">冒险完成！</h1>
+      <p style="color:#666;font-size:16px;">${msg}</p>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-label">答对了</div><div class="stat-val">${score}</div></div>
+        <div class="stat-card"><div class="stat-label">正确率</div><div class="stat-val">${pct}%</div></div>
+        <div class="stat-card"><div class="stat-label">总题数</div><div class="stat-val">${deck.length}</div></div>
+        <div class="stat-card"><div class="stat-label">剩余爱心</div><div class="stat-val">${'❤️'.repeat(lives)||'0'}</div></div>
+      </div>
+      <button class="restart-btn" onclick="restart()">🔄 再玩一次</button>
+    </div>`;return;
+  }
+
+  const cur=deck[idx];
+  const pct=Math.round(idx/deck.length*100);
+  const level=Math.floor(idx/10)+1;
+  const cols=shuffle([...COLORS]);
+
+  let btns='';
+  opts.forEach((opt,i)=>{
+    const col=cols[i];
+    const isChosen=chosen===opt.c;
+    const isCorrect=opt.c===cur.c;
+    let bg=col.bg,border=col.border,textColor=col.text,anim='';
+    if(isChosen&&phase==='correct'){bg='#d4edda';border='#2d6a4f';textColor='#1b4332';anim='correct-anim';}
+    if(isChosen&&phase==='wrong'){bg='#f8d7da';border='#842029';textColor='#842029';anim='wrong-anim';}
+    const dim=phase!=='playing'&&!isChosen?'opacity:.35;':'' ;
+    btns+=`<button class="btn-opt ${anim}" onclick="pick('${opt.c}')"
+      style="background:${bg};border-color:${border};color:${textColor};
+      height:110px;font-size:58px;width:100%;${dim}">
+      ${opt.c}
+      <span style="font-size:12px;font-weight:500;color:${textColor};opacity:.8;">
+        ${phase==='correct'&&isCorrect?cur.p:''}
+      </span>
+    </button>`;
+  });
+
+  const feedbackHTML=phase==='correct'
+    ?`<div class="feedback ok">${streak>=3?`🔥 连对${streak}题！ `:''}答对了！${cur.p}</div>`
+    :phase==='wrong'
+    ?`<div class="feedback no">答错了，正确是「${cur.c}」 ${cur.p}</div>`:'';
+
+  R.innerHTML=`
+    <div class="header">
+      <span class="level-badge">🚀 第${level}关</span>
+      <div>${hearts()}</div>
+      <span class="score-badge">⭐ ${score}</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div class="card" style="margin-bottom:1rem;">
+      <div style="font-size:60px;line-height:1.2;margin-bottom:.4rem;">${cur.h.split(' ')[0]}</div>
+      <div style="font-size:20px;font-weight:500;color:#222;">${cur.h.split(' ').slice(1).join(' ')}</div>
+      <div style="font-size:13px;color:#999;margin-top:.3rem;">${idx+1} / ${deck.length}</div>
+    </div>
+    <div class="grid">${btns}</div>
+    ${feedbackHTML}`;
+}
+
+function pick(char){
+  if(chosen||phase!=='playing')return;
+  chosen=char;
+  const correct=char===deck[idx].c;
+  phase=correct?'correct':'wrong';
+  if(correct){score++;streak++;}else{lives--;streak=0;}
+  render();
+  setTimeout(()=>{
+    if(!correct&&lives<=0){phase='done';render();return;}
+    idx++;
+    if(idx>=deck.length){phase='done';render();return;}
+    opts=getOpts(deck[idx],ALL);
+    chosen=null;phase='playing';render();
+  },correct?1000:1500);
+}
+
+function restart(){
+  deck=shuffle([...ALL]);idx=0;score=0;lives=3;chosen=null;phase='playing';streak=0;
+  opts=getOpts(deck[0],ALL);render();
+}
+
+render();
+</script>
+</body>
+</html>

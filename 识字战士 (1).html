@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>识字战士</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC',sans-serif;background:#0d0d1a;min-height:100vh;display:flex;justify-content:center;color:#e8e6f0;}
+#game{width:100%;max-width:480px;padding:1rem;}
+
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%,75%{transform:translateX(-8px)}50%{transform:translateX(8px)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes enemyHit{0%{transform:scale(1)}20%{transform:scale(1.25) rotate(-8deg)}60%{transform:scale(0.9)}100%{transform:scale(1)}}
+@keyframes flashRed{0%,100%{border-color:#2a2a4a}50%{border-color:#aa2222}}
+@keyframes floatUp{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-60px) scale(1.3)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes bossEntrance{0%{transform:scale(0.5);opacity:0}60%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
+
+.header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:.75rem;}
+.player-section{display:flex;flex-direction:column;gap:4px;}
+.section-label{font-size:12px;color:#7070a0;font-weight:500;}
+.hp-row{display:flex;gap:3px;}
+.heart{font-size:22px;line-height:1;}
+.center-section{text-align:center;}
+.kill-count{font-size:12px;color:#7070a0;}
+.score-val{font-size:22px;font-weight:700;color:#f5c518;}
+.enemy-section{display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+.enemy-name-label{font-size:12px;color:#ff9090;font-weight:600;}
+.ehp-wrap{width:88px;height:8px;background:#1e1e30;border-radius:4px;overflow:hidden;border:1px solid #2a2a40;}
+.ehp-fill{height:100%;background:linear-gradient(90deg,#ff3333,#ff7700);border-radius:4px;transition:width .4s;}
+
+.battle-area{background:#13132a;border:1px solid #2a2a4a;border-radius:20px;padding:1.25rem;text-align:center;margin-bottom:.75rem;position:relative;overflow:hidden;min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.enemy-emoji{font-size:72px;line-height:1.1;display:block;}
+.enemy-emoji.hit{animation:enemyHit .5s ease;}
+.enemy-emoji.boss-enter{animation:bossEntrance .6s ease;}
+.enemy-display-name{font-size:13px;color:#ff9090;margin-top:4px;font-weight:500;}
+.combo-badge{position:absolute;top:10px;right:12px;font-size:12px;font-weight:700;color:#ff8800;background:#2a1800;padding:3px 9px;border-radius:8px;border:1px solid #5a3800;}
+.flash-red{animation:flashRed .5s ease;}
+
+.float-text{position:absolute;top:20%;left:50%;transform:translateX(-50%);font-size:32px;font-weight:800;color:#ff4444;text-shadow:0 0 8px #ff0000;animation:floatUp .8s ease forwards;pointer-events:none;z-index:10;white-space:nowrap;}
+.float-text.crit{color:#ff8800;font-size:40px;text-shadow:0 0 10px #ff5500;}
+.float-text.heal{color:#44ff88;text-shadow:0 0 8px #00ff44;}
+
+.mode-badge{display:inline-block;font-size:12px;font-weight:600;padding:4px 12px;border-radius:20px;margin-bottom:.6rem;}
+.mode-A{background:#0e1e32;color:#60aaff;border:1px solid #1e4060;}
+.mode-B{background:#0e2018;color:#60cc80;border:1px solid #1e5030;}
+.mode-C{background:#1a0f2a;color:#cc80ff;border:1px solid #4a2070;}
+
+.question-card{background:#13132a;border:1px solid #2a2a4a;border-radius:16px;padding:1.25rem;text-align:center;margin-bottom:.75rem;animation:slideUp .25s ease;}
+.q-char{font-size:80px;line-height:1.1;color:#fff;}
+.q-pinyin{font-size:38px;font-weight:600;color:#cc80ff;letter-spacing:3px;}
+.q-emoji{font-size:52px;line-height:1.1;margin-bottom:6px;display:block;}
+.q-text{font-size:18px;color:#c0c0e0;font-weight:500;}
+.q-pinyin-hint{font-size:14px;color:#9060cc;margin-top:5px;animation:slideUp .3s ease;}
+
+.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:.75rem;}
+.opt{border:2px solid;border-radius:14px;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.7rem .4rem;min-height:90px;touch-action:manipulation;transition:transform .1s;text-align:center;}
+.opt:active{transform:scale(.93);}
+.opt.c0{background:#0d2214;border-color:#2a5a30;color:#70d080;}
+.opt.c1{background:#0d1824;border-color:#2a4070;color:#70aaff;}
+.opt.c2{background:#261606;border-color:#6a3e0e;color:#ffcc60;}
+.opt.c3{background:#17102a;border-color:#582888;color:#cc88ff;}
+.opt.correct{background:#083808!important;border-color:#28aa28!important;color:#60ff60!important;animation:pop .4s ease;}
+.opt.wrong{background:#380808!important;border-color:#aa2828!important;color:#ff6060!important;animation:shake .4s ease;}
+.opt.dimmed{opacity:.22;pointer-events:none;}
+.opt-big-char{font-size:56px;line-height:1.1;}
+.opt-emoji{font-size:22px;margin-bottom:3px;}
+.opt-text{font-size:12px;line-height:1.4;}
+
+.bottom-bar{display:flex;align-items:center;justify-content:space-between;min-height:38px;}
+.hint-btn{font-size:13px;font-weight:500;padding:7px 13px;border-radius:10px;border:1px solid #3a2858;background:#150f26;color:#aa80ff;cursor:pointer;touch-action:manipulation;}
+.hint-btn:active{transform:scale(.96);}
+.hint-btn.used{opacity:.35;pointer-events:none;}
+.feedback{font-size:14px;font-weight:600;animation:slideUp .3s ease;max-width:200px;text-align:right;}
+.feedback.ok{color:#60ff60;}
+.feedback.no{color:#ff6060;}
+
+.full-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:85vh;text-align:center;animation:fadeIn .5s ease;}
+.fs-emoji{font-size:80px;margin-bottom:1rem;}
+.fs-title{font-size:28px;font-weight:700;color:#fff;margin-bottom:.5rem;}
+.fs-sub{font-size:16px;color:#8080a0;margin-bottom:2rem;}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:300px;margin-bottom:2rem;}
+.stat-box{background:#1a1a2e;border:1px solid #2a2a4a;border-radius:14px;padding:1rem;}
+.stat-label{font-size:12px;color:#70708a;margin-bottom:4px;}
+.stat-val{font-size:24px;font-weight:700;color:#fff;}
+.act-btn{font-size:16px;font-weight:600;padding:14px 40px;border-radius:14px;border:2px solid #4a2a8a;background:#1a0e3a;color:#cc88ff;cursor:pointer;margin-bottom:.75rem;display:block;touch-action:manipulation;}
+.act-btn:active{transform:scale(.97);}
+.victory-title{background:linear-gradient(135deg,#f5c518,#ff8800);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<script>
+const ALL=[
+  {c:'烧',h:'🔥 用火把食物做熟',p:'shāo'},
+  {c:'茄',h:'🍆 紫色长形的蔬菜',p:'qié'},
+  {c:'烤',h:'🍗 放在火上慢慢做熟',p:'kǎo'},
+  {c:'鸭',h:'🦆 嘎嘎嘎地叫',p:'yā'},
+  {c:'肉',h:'🥩 猪牛羊身上的',p:'ròu'},
+  {c:'鸡',h:'🐔 会下蛋的鸟',p:'jī'},
+  {c:'蛋',h:'🥚 圆圆的，里面有蛋黄',p:'dàn'},
+  {c:'炒',h:'🍳 在锅里翻来翻去',p:'chǎo'},
+  {c:'饭',h:'🍚 用米做的，每天都要吃',p:'fàn'},
+  {c:'菜',h:'🥦 绿色的蔬菜',p:'cài'},
+  {c:'甘',h:'🍯 像蜂蜜一样的味道',p:'gān'},
+  {c:'甜',h:'🍭 糖果的味道',p:'tián'},
+  {c:'桃',h:'🍑 粉色的水果，里面有大核',p:'táo'},
+  {c:'杏',h:'🌸 春天最早开花的果树',p:'xìng'},
+  {c:'柳',h:'🌿 枝条垂下来的树',p:'liǔ'},
+  {c:'荷',h:'🪷 长在水里的漂亮花',p:'hé'},
+  {c:'莲',h:'🌺 水面上粉色的花',p:'lián'},
+  {c:'湖',h:'🏞️ 很大的水，四周是陆地',p:'hú'},
+  {c:'雷',h:'⛈️ 天上轰隆隆的响声',p:'léi'},
+  {c:'乌',h:'🦅 全身黑色的鸟',p:'wū'},
+  {c:'彩',h:'🌈 雨后天上的弧形光带',p:'cǎi'},
+  {c:'森',h:'🌳 很多很多树在一起',p:'sēn'},
+  {c:'碧',h:'💎 清澈的蓝绿色',p:'bì'},
+  {c:'绿',h:'💚 草地和树叶的颜色',p:'lǜ'},
+  {c:'岭',h:'⛰️ 连着好几座山的顶',p:'lǐng'},
+  {c:'泉',h:'💧 从地里冒出来的清水',p:'quán'},
+  {c:'蓝',h:'💙 晴天天空的颜色',p:'lán'},
+  {c:'浓',h:'☁️ 很厚很多的样子',p:'nóng'},
+  {c:'黑',h:'⚫ 最暗没有光的颜色',p:'hēi'},
+  {c:'景',h:'🏔️ 眼睛看到的好看样子',p:'jǐng'},
+  {c:'姑',h:'👩 爸爸的姐姐或妹妹',p:'gū'},
+  {c:'娘',h:'👩 年轻的女孩子',p:'niáng'},
+  {c:'妹',h:'👧 比自己小的女孩子',p:'mèi'},
+  {c:'姨',h:'👩 妈妈的姐姐或妹妹',p:'yí'},
+  {c:'弟',h:'👦 比自己小的男孩子',p:'dì'},
+  {c:'母',h:'👩 生下自己的人',p:'mǔ'},
+  {c:'伯',h:'👴 爸爸的哥哥',p:'bó'},
+  {c:'叔',h:'👨 爸爸的弟弟',p:'shū'},
+  {c:'祖',h:'👴 爸爸或妈妈的爸爸',p:'zǔ'},
+  {c:'洗',h:'🚿 用水把脏的弄干净',p:'xǐ'},
+  {c:'澡',h:'🛁 全身泡在水里弄干净',p:'zǎo'},
+  {c:'剪',h:'✂️ 用来把纸或布切开的工具',p:'jiǎn'},
+  {c:'荡',h:'🎠 坐在绳子上前后晃动',p:'dàng'},
+  {c:'摘',h:'🌸 从树上或花上取下来',p:'zhāi'},
+  {c:'帮',h:'🤝 让别人做事更容易',p:'bāng'},
+  {c:'冲',h:'💨 很快地向前跑',p:'chōng'},
+  {c:'搬',h:'📦 把重的东西移到别处',p:'bān'},
+  {c:'买',h:'🛒 用钱换来东西',p:'mǎi'},
+  {c:'卖',h:'💰 把东西换成钱',p:'mài'},
+  {c:'游',h:'🏊 在水里移动身体',p:'yóu'},
+  {c:'望',h:'👀 看很远很远的地方',p:'wàng'},
+  {c:'洒',h:'💧 让水飞散出去',p:'sǎ'},
+  {c:'摆',h:'🪴 放在某个位置上',p:'bǎi'},
+  {c:'丢',h:'📦 放了找不到了',p:'diū'},
+  {c:'寻',h:'🔍 去找一样东西',p:'xún'},
+  {c:'拉',h:'🤝 用力把东西带过来',p:'lā'},
+  {c:'抢',h:'🏃 争着第一个得到',p:'qiǎng'},
+  {c:'掏',h:'👜 把里面的东西取出来',p:'tāo'},
+  {c:'指',h:'👆 用手的一根指头点向',p:'zhǐ'},
+  {c:'换',h:'🔄 你的给我，我的给你',p:'huàn'},
+  {c:'掉',h:'⬇️ 从高处落下来',p:'diào'},
+  {c:'迎',h:'👐 高兴地接待来的人',p:'yíng'},
+  {c:'冒',h:'🌋 从里面钻出来',p:'mào'},
+  {c:'留',h:'🏠 不走，待在这里',p:'liú'},
+  {c:'破',h:'💥 碎成好几块',p:'pò'},
+  {c:'消',h:'💨 慢慢不见了',p:'xiāo'},
+  {c:'吐',h:'😮 从嘴里出来',p:'tù'},
+  {c:'桌',h:'🪑 上面可以放东西的台子',p:'zhuō'},
+  {c:'杯',h:'☕ 装水喝的容器',p:'bēi'},
+  {c:'伞',h:'☂️ 下雨时撑开挡雨',p:'sǎn'},
+  {c:'药',h:'💊 生病时要吃的',p:'yào'},
+  {c:'桶',h:'🪣 装水的圆形容器',p:'tǒng'},
+  {c:'扇',h:'🪭 扇风用的工具',p:'shàn'},
+  {c:'室',h:'🚪 一个关起来的房间',p:'shì'},
+  {c:'布',h:'🧵 做衣服用的材料',p:'bù'},
+  {c:'店',h:'🏪 卖东西的地方',p:'diàn'},
+  {c:'图',h:'🗺️ 画出来帮你找路',p:'tú'},
+  {c:'课',h:'📚 老师教，学生学的时间',p:'kè'},
+  {c:'礼',h:'🎁 送给别人的好东西',p:'lǐ'},
+  {c:'具',h:'🔧 做事情用的工具',p:'jù'},
+  {c:'针',h:'🪡 很细很长，用来缝东西',p:'zhēn'},
+  {c:'弓',h:'🏹 弯弯的，射箭用的',p:'gōng'},
+  {c:'钻',h:'💎 最硬的宝石',p:'zuàn'},
+  {c:'暖',h:'☀️ 太阳照着的舒服感觉',p:'nuǎn'},
+  {c:'梦',h:'💭 睡觉时脑子里的故事',p:'mèng'},
+  {c:'安',h:'😊 没有危险的感觉',p:'ān'},
+  {c:'幸',h:'🍀 很好的运气',p:'xìng'},
+  {c:'痛',h:'😢 受伤时的感觉',p:'tòng'},
+  {c:'慢',h:'🐢 小乌龟走路的速度',p:'màn'},
+  {c:'温',h:'🌡️ 不冷也不热',p:'wēn'},
+  {c:'满',h:'🥛 装得很多放不下了',p:'mǎn'},
+  {c:'害',h:'😱 很恐怖，很可怕',p:'hài'},
+  {c:'疲',h:'😴 做了很多事很累',p:'pí'},
+  {c:'蛙',h:'🐸 绿色会跳，呱呱叫',p:'wā'},
+  {c:'兔',h:'🐰 长耳朵，爱吃萝卜',p:'tù'},
+  {c:'屁',h:'💨 肚子里出来的气',p:'pì'},
+  {c:'尿',h:'🚽 黄色的液体',p:'niào'},
+  {c:'屎',h:'💩 去厕所排出来的',p:'shǐ'},
+  {c:'净',h:'🧹 没有脏东西',p:'jìng'},
+  {c:'世',h:'🌍 所有人住的这个地方',p:'shì'},
+  {c:'界',h:'🌏 两个地方中间的分隔',p:'jiè'},
+  {c:'赛',h:'🏆 比一比谁更好',p:'sài'},
+  {c:'街',h:'🏙️ 两边有房子的路',p:'jiē'},
+  {c:'岛',h:'🏝️ 四面都是水的陆地',p:'dǎo'},
+  {c:'州',h:'🗺️ 很大的一块地方',p:'zhōu'},
+  {c:'华',h:'🇨🇳 中国人和中国文化',p:'huá'},
+  {c:'族',h:'👨‍👩‍👧‍👦 同一来源的一群人',p:'zú'},
+  {c:'谊',h:'🤝 好朋友之间的感情',p:'yì'},
+  {c:'齐',h:'👥 大家都一样整整齐齐',p:'qí'},
+  {c:'奋',h:'💪 努力向前不放弃',p:'fèn'},
+  {c:'团',h:'👥 大家聚在一起',p:'tuán'},
+  {c:'热',h:'🌡️ 很高的温度',p:'rè'},
+  {c:'闹',h:'🎉 很多声音很喧哗',p:'nào'},
+  {c:'峡',h:'🏔️ 两边是山中间的通道',p:'xiá'},
+  {c:'贝',h:'🐚 海里软体动物的硬外壳',p:'bèi'},
+  {c:'壳',h:'🐚 包在外面的硬皮',p:'ké'},
+  {c:'甲',h:'🐢 乌龟背上的硬盖子',p:'jiǎ'},
+  {c:'骨',h:'🦴 身体里支撑的硬的部分',p:'gǔ'},
+  {c:'钱',h:'💰 可以换东西的',p:'qián'},
+  {c:'币',h:'🪙 圆形的金属货币',p:'bì'},
+  {c:'财',h:'💎 有很多钱和东西',p:'cái'},
+  {c:'购',h:'🛒 去商店把东西买回来',p:'gòu'},
+  {c:'诗',h:'📖 有节奏有韵味的文字',p:'shī'},
+  {c:'童',h:'👦 还没长大的小孩子',p:'tóng'},
+  {c:'丝',h:'🧵 蚕宝宝吐出来的细线',p:'sī'},
+  {c:'苹',h:'🍎 红色圆圆的水果',p:'píng'},
+  {c:'精',h:'✨ 小小的神奇生物',p:'jīng'},
+  {c:'灵',h:'🧚 有魔法的神奇存在',p:'líng'},
+  {c:'新',h:'🆕 刚刚来的，没用过',p:'xīn'},
+  {c:'功',h:'🏆 努力终于做到了',p:'gōng'},
+  {c:'忆',h:'💭 想起以前发生的事',p:'yì'},
+  {c:'根',h:'🌱 植物在地下的部分',p:'gēn'},
+  {c:'最',h:'🥇 比所有的都更好',p:'zuì'},
+  {c:'完',h:'✅ 做好了，没有了',p:'wán'},
+  {c:'整',h:'✅ 排得很好看很规则',p:'zhěng'},
+  {c:'怎',h:'❓ 用什么方法',p:'zěn'},
+  {c:'由',h:'🔓 自己决定，没人管',p:'yóu'},
+  {c:'觉',h:'😴 闭上眼睛休息',p:'jué'},
+  {c:'值',h:'💰 很有意义，不亏',p:'zhí'},
+  {c:'艰',h:'💪 非常不容易做到',p:'jiān'},
+  {c:'炎',h:'🔥 非常非常热',p:'yán'},
+  {c:'此',h:'👉 就是这里，这个',p:'cǐ'},
+  {c:'贴',h:'📌 粘在另一个东西上',p:'tiē'},
+  {c:'舟',h:'⛵ 小小的水上交通工具',p:'zhōu'},
+  {c:'敬',h:'🙏 非常尊重别人',p:'jìng'},
+  {c:'麦',h:'🌾 做面包馒头的植物',p:'mài'},
+  {c:'突',h:'💥 没想到忽然发生了',p:'tū'},
+  {c:'穷',h:'😢 没有钱，很困难',p:'qióng'},
+  {c:'结',h:'🎀 两样东西连在一起',p:'jié'},
+  {c:'教',h:'📚 让别人学到东西',p:'jiāo'},
+  {c:'记',h:'📝 把事情存在脑子里',p:'jì'},
+  {c:'愿',h:'🙏 希望一件事情发生',p:'yuàn'},
+  {c:'该',h:'👆 应该这样做',p:'gāi'},
+  {c:'刻',h:'⏱️ 很短很短的一段时间',p:'kè'},
+  {c:'围',h:'⭕ 把中间的东西包起来',p:'wéi'},
+  {c:'句',h:'📝 说完整的一段话',p:'jù'},
+  {c:'合',h:'🤝 两个合在一起',p:'hé'},
+  {c:'使',h:'👆 用某样东西做事',p:'shǐ'},
+  {c:'劲',h:'💪 用上所有的力气',p:'jìn'},
+  {c:'恋',h:'❤️ 舍不得离开',p:'liàn'},
+  {c:'求',h:'🙏 希望别人帮忙',p:'qiú'},
+  {c:'便',h:'🚶 很顺手，不麻烦',p:'biàn'},
+  {c:'戏',h:'🎭 好玩的活动',p:'xì'},
+  {c:'趁',h:'⏰ 赶紧在这个时候',p:'chèn'},
+  {c:'递',h:'📦 把东西传到别人手里',p:'dì'},
+  {c:'认',h:'👀 知道这个是什么',p:'rèn'},
+  {c:'鲜',h:'🌟 新鲜的，没有变坏',p:'xiān'},
+  {c:'员',h:'👨‍💼 做某件事的人',p:'yuán'},
+  {c:'原',h:'🌾 最开始最初的地方',p:'yuán'},
+  {c:'锋',h:'⚔️ 最前面最尖的部分',p:'fēng'},
+  {c:'昨',h:'📅 今天的前一天',p:'zuó'},
+  {c:'弯',h:'〰️ 不是直的，有弧度',p:'wān'},
+  {c:'背',h:'🎒 用后背承受重量',p:'bēi'},
+  {c:'味',h:'👃 鼻子闻到或嘴里感到的',p:'wèi'},
+  {c:'劳',h:'💪 努力工作付出',p:'láo'},
+  {c:'波',h:'🌊 水面上的起伏',p:'bō'},
+  {c:'纹',h:'🌀 表面上的花样线条',p:'wén'},
+  {c:'式',h:'📐 做事情的方法',p:'shì'},
+  {c:'简',h:'✂️ 不复杂，很容易',p:'jiǎn'},
+  {c:'类',h:'📂 同一种的放在一起',p:'lèi'},
+  {c:'植',h:'🌱 长在土里的生命',p:'zhí'},
+  {c:'导',h:'📍 带路，指引方向',p:'dǎo'},
+  {c:'永',h:'♾️ 一直不结束',p:'yǒng'},
+  {c:'特',h:'⭐ 和别的都不一样',p:'tè'},
+  {c:'积',h:'📚 一点一点收集起来',p:'jī'},
+  {c:'失',h:'😢 找不到了',p:'shī'},
+  {c:'容',h:'😊 不难，能做到',p:'róng'},
+  {c:'遇',h:'🤝 没想到碰到了',p:'yù'},
+  {c:'决',h:'✊ 想好了就这样',p:'jué'},
+  {c:'定',h:'✅ 不改变了',p:'dìng'},
+  {c:'终',h:'🏁 最后结束了',p:'zhōng'},
+  {c:'倒',h:'🙃 翻过来了',p:'dào'},
+  {c:'籽',h:'🌱 植物里的小颗粒',p:'zǐ'},
+  {c:'啊',h:'😮 惊讶时说出来的',p:'ā'},
+  {c:'复',h:'🔄 再做一次',p:'fù'},
+  {c:'哈',h:'😄 开心时的声音',p:'hā'},
+  {c:'嘻',h:'😄 很开心的声音',p:'xī'},
+  {c:'匹',h:'🐴 数马用的量词',p:'pǐ'},
+  {c:'格',h:'📐 方方正正的小格子',p:'gé'},
+  {c:'注',h:'✏️ 集中精神，认真看',p:'zhù'},
+  {c:'引',h:'🎣 把别人带过来',p:'yǐn'},
+  {c:'牢',h:'🔒 很结实，不会动',p:'láo'},
+  {c:'告',h:'📢 让别人知道这件事',p:'gào'},
+  {c:'筋',h:'💪 手臂上用力时鼓出来的',p:'jīn'},
+  {c:'堆',h:'📚 很多叠在一起',p:'duī'},
+  {c:'妆',h:'💄 把脸弄得更好看',p:'zhuāng'},
+  {c:'仔',h:'🐣 小心地看清楚',p:'zǎi'},
+  {c:'周',h:'📅 七天为一个',p:'zhōu'},
+  {c:'休',h:'😴 停下来不干活',p:'xiū'},
+  {c:'息',h:'😮‍💨 停下来喘气',p:'xī'},
+];
+
+const ENEMY_POOL=[
+  {n:'史莱姆',e:'🟢',hp:4},{n:'哥布林',e:'👺',hp:4},
+  {n:'骷髅兵',e:'💀',hp:5},{n:'毒蘑菇',e:'🍄',hp:5},
+  {n:'狼人',e:'🐺',hp:6},{n:'石像鬼',e:'🦇',hp:6},
+  {n:'火蜥蜴',e:'🦎',hp:7},{n:'邪恶巫师',e:'🧙',hp:7},
+];
+const BOSS_POOL=[
+  {n:'BOSS · 魔龙',e:'🐲',hp:12},
+  {n:'BOSS · 暗黑王',e:'👹',hp:14},
+  {n:'BOSS · 终极魔王',e:'😈',hp:16},
+];
+
+function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+
+// --- State ---
+let deck,deckIdx,playerHP,enemy,enemiesDefeated,score,combo,maxCombo,
+    chosen,phase,qMode,opts,hintUsed,showPinyin,totalCorrect,totalWrong,bossCount;
+
+function init(){
+  deck=shuffle([...ALL]);deckIdx=0;playerHP=3;enemiesDefeated=0;
+  score=0;combo=0;maxCombo=0;chosen=null;phase='playing';bossCount=0;
+  totalCorrect=0;totalWrong=0;
+  enemy=spawnEnemy();
+  newQ();render();
+}
+
+function spawnEnemy(){
+  if(enemiesDefeated>0 && enemiesDefeated%5===0){
+    const b=BOSS_POOL[Math.min(bossCount,BOSS_POOL.length-1)];bossCount++;
+    return{...b,maxHp:b.hp,curHp:b.hp,isBoss:true};
+  }
+  const e=ENEMY_POOL[enemiesDefeated%ENEMY_POOL.length];
+  return{...e,maxHp:e.hp,curHp:e.hp,isBoss:false};
+}
+
+function pickMode(){
+  const r=Math.random();
+  return r<0.4?'A':r<0.8?'B':'C';
+}
+
+function newQ(){
+  if(deckIdx>=deck.length){deck=shuffle([...ALL]);deckIdx=0;}
+  qMode=pickMode();
+  const cur=deck[deckIdx];
+  const wrong=shuffle(ALL.filter(x=>x.c!==cur.c)).slice(0,3);
+  opts=shuffle([cur,...wrong]);
+  chosen=null;hintUsed=false;showPinyin=false;
+}
+
+// --- Render ---
+function render(){
+  const g=document.getElementById('game');
+  if(phase==='over'){g.innerHTML=screenOver();return;}
+  if(phase==='win'){g.innerHTML=screenWin();return;}
+  g.innerHTML=screenBattle();
+}
+
+function screenBattle(){
+  const cur=deck[deckIdx];
+  const hpPct=Math.max(0,enemy.curHp/enemy.maxHp*100);
+  const hearts=[0,1,2].map(i=>`<span class="heart">${i<playerHP?'❤️':'🖤'}</span>`).join('');
+  const comboHTML=combo>=2?`<div class="combo-badge">🔥 ×${combo} COMBO</div>`:'';
+
+  const modeInfo={
+    A:['mode-A','🎯 看提示 → 选汉字'],
+    B:['mode-B','📖 看汉字 → 选意思'],
+    C:['mode-C','🔤 看拼音 → 选汉字'],
+  }[qMode];
+
+  let qHTML='';
+  if(qMode==='A'){
+    const sp=cur.h.split(' ');
+    qHTML=`<span class="q-emoji">${sp[0]}</span><div class="q-text">${sp.slice(1).join(' ')}</div>`;
+  }else if(qMode==='B'){
+    qHTML=`<div class="q-char">${cur.c}</div>`;
+    if(showPinyin)qHTML+=`<div class="q-pinyin-hint">${cur.p}</div>`;
+  }else{
+    qHTML=`<div class="q-pinyin">${cur.p}</div>`;
+  }
+
+  const cols=['c0','c1','c2','c3'];
+  const colOrder=shuffle([0,1,2,3]);
+  let btns='';
+  opts.forEach((opt,i)=>{
+    const isChosen=chosen===opt.c;
+    const isCorrect=opt.c===cur.c;
+    let cls=`opt ${cols[colOrder[i]]}`;
+    if(phase==='ans'){
+      if(isChosen&&isCorrect)cls+=' correct';
+      else if(isChosen&&!isCorrect)cls+=' wrong';
+      else if(!isChosen)cls+=' dimmed';
+    }
+    let inner='';
+    if(qMode==='B'){
+      const sp=opt.h.split(' ');
+      inner=`<div class="opt-emoji">${sp[0]}</div><div class="opt-text">${sp.slice(1).join(' ')}</div>`;
+    }else{
+      inner=`<div class="opt-big-char">${opt.c}</div>`;
+    }
+    btns+=`<button class="opt ${cls}" onclick="pick('${opt.c}')">${inner}</button>`;
+  });
+
+  const canHint=(qMode==='A'||qMode==='C')&&phase==='playing';
+  const hintHTML=canHint
+    ?`<button class="hint-btn ${hintUsed?'used':''}" onclick="useHint()">💡 看拼音 (-5分)</button>`
+    :`<div></div>`;
+
+  let feedbackHTML='';
+  if(phase==='ans'){
+    const ok=chosen===cur.c;
+    const dmgMsg=ok&&combo>=3?'💥 暴击！':ok&&combo>=2?'⚡ 连击！':'';
+    feedbackHTML=ok
+      ?`<div class="feedback ok">${dmgMsg} ${cur.c} = ${cur.p}</div>`
+      :`<div class="feedback no">是「${cur.c}」= ${cur.p}</div>`;
+  }
+
+  return`<div class="header">
+    <div class="player-section">
+      <div class="section-label">⚔️ 识字战士</div>
+      <div class="hp-row">${hearts}</div>
+    </div>
+    <div class="center-section">
+      <div class="kill-count">击败 ${enemiesDefeated} 只</div>
+      <div class="score-val">⭐ ${score}</div>
+    </div>
+    <div class="enemy-section">
+      <div class="enemy-name-label">${enemy.n}</div>
+      <div class="ehp-wrap"><div class="ehp-fill" id="ehpBar" style="width:${hpPct}%"></div></div>
+    </div>
+  </div>
+  <div class="battle-area" id="ba">
+    <span class="enemy-emoji ${enemy.isBoss?'boss-enter':''}" id="ee">${enemy.e}</span>
+    <div class="enemy-display-name">HP ${enemy.curHp} / ${enemy.maxHp}</div>
+    ${comboHTML}
+  </div>
+  <div class="question-card">
+    <div class="mode-badge ${modeInfo[0]}">${modeInfo[1]}</div>
+    ${qHTML}
+  </div>
+  <div class="options-grid">${btns}</div>
+  <div class="bottom-bar">${hintHTML}${feedbackHTML}</div>`;
+}
+
+function screenOver(){
+  const pct=totalCorrect+totalWrong>0?Math.round(totalCorrect/(totalCorrect+totalWrong)*100):0;
+  return`<div class="full-screen">
+    <div class="fs-emoji">💀</div>
+    <div class="fs-title">战士倒下了...</div>
+    <div class="fs-sub">但你已经很勇敢了！下次一定能赢！</div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-label">得分</div><div class="stat-val">${score}</div></div>
+      <div class="stat-box"><div class="stat-label">正确率</div><div class="stat-val">${pct}%</div></div>
+      <div class="stat-box"><div class="stat-label">击败敌人</div><div class="stat-val">${enemiesDefeated}</div></div>
+      <div class="stat-box"><div class="stat-label">最高连击</div><div class="stat-val">${maxCombo}</div></div>
+    </div>
+    <button class="act-btn" onclick="init()">🔄 再战一次</button>
+  </div>`;
+}
+
+function screenWin(){
+  return`<div class="full-screen">
+    <div class="fs-emoji">🏆</div>
+    <div class="fs-title victory-title">识字大师！</div>
+    <div class="fs-sub">你击败了所有敌人！中文真棒！</div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-label">最终得分</div><div class="stat-val">${score}</div></div>
+      <div class="stat-box"><div class="stat-label">最高连击</div><div class="stat-val">${maxCombo}</div></div>
+      <div class="stat-box"><div class="stat-label">击败敌人</div><div class="stat-val">${enemiesDefeated}</div></div>
+      <div class="stat-box"><div class="stat-label">剩余HP</div><div class="stat-val">${'❤️'.repeat(playerHP)}</div></div>
+    </div>
+    <button class="act-btn" onclick="init()">🔄 再挑战</button>
+  </div>`;
+}
+
+// --- Actions ---
+function addFloat(txt,isCrit,isHeal){
+  const ba=document.getElementById('ba');if(!ba)return;
+  const d=document.createElement('div');
+  d.className='float-text'+(isCrit?' crit':'')+(isHeal?' heal':'');
+  d.textContent=txt;ba.appendChild(d);
+  setTimeout(()=>d.remove(),800);
+}
+
+function pick(char){
+  if(phase!=='playing'||chosen)return;
+  chosen=char;phase='ans';
+  const cur=deck[deckIdx];
+  const ok=char===cur.c;
+
+  if(ok){
+    combo++;maxCombo=Math.max(maxCombo,combo);totalCorrect++;
+    const dmg=combo>=3?2:1;
+    const pts=combo>=3?30:combo>=2?20:10;
+    score+=pts;
+    enemy.curHp=Math.max(0,enemy.curHp-dmg);
+    render();
+    setTimeout(()=>{const ee=document.getElementById('ee');if(ee){ee.classList.add('hit');setTimeout(()=>ee.classList.remove('hit'),500);}},30);
+    setTimeout(()=>{addFloat(combo>=3?'💥 -'+dmg+'!':'⚔️ -'+dmg,combo>=3,false);},50);
+    setTimeout(()=>{
+      deckIdx++;
+      if(enemy.curHp<=0){
+        enemiesDefeated++;
+        score+=enemy.isBoss?150:60;
+        if(enemiesDefeated>=20){phase='win';render();return;}
+        enemy=spawnEnemy();
+      }
+      phase='playing';newQ();render();
+    },1200);
+  }else{
+    combo=0;totalWrong++;playerHP--;
+    render();
+    setTimeout(()=>{const ba=document.getElementById('ba');if(ba){ba.classList.add('flash-red');setTimeout(()=>ba.classList.remove('flash-red'),500);}},30);
+    setTimeout(()=>{addFloat('💔 -1',false,false);},50);
+    setTimeout(()=>{
+      if(playerHP<=0){phase='over';render();return;}
+      deckIdx++;phase='playing';newQ();render();
+    },3000);
+  }
+}
+
+function useHint(){
+  if(hintUsed||phase!=='playing')return;
+  hintUsed=true;score=Math.max(0,score-5);showPinyin=true;render();
+}
+
+init();
+</script>
+</body>
+</html>

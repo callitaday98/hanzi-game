@@ -4,43 +4,81 @@
 「挖地瓜的超级鹿鼎公」（UID `3962719063`）公开披露的"游戏仓"月度业绩、
 持仓变化、买卖记录与交易逻辑，最终形成可分析数据集与总结报告。
 
-**当前状态：第一阶段（2024–2026）初步侦察版（preliminary recon）。**
-详见下方"环境限制"——本项目尚未完成任务书要求的完整抓取 + OCR 流水线，
-原因是当前执行环境无法访问数据源站点。请先读完这一节再看数据。
+**当前状态：第一阶段（2024–2026）初步侦察版（preliminary recon），仍未获得
+真实抓取数据。** 详见下方"环境限制"。请先读完这一节再看数据。
 
 ---
 
-## 一、环境限制（必须先读）
+## 一、环境限制（必须先读，2026-08-31 更新）
 
-本会话运行在一个出站网络受限的沙箱容器中，实测结果如下：
+上一版本报告"出站网络被整体拦截（EGRESS_BLOCKED）"；本会话在用户把 Cloud
+Environment 的 Network access 改为 **Full access** 后重新实测，结论更新如下：
+
+### 1.1 沙箱出站网络本身已经打通
+
+用 `curl` / Node `https` 模块（不经浏览器）直接访问，均拿到目标站点的**真实
+响应**，不再是代理层的拦截错误：
 
 | 目标 | 结果 |
 |---|---|
-| `xueqiu.com` 直接抓取（含 API：`xueqiu.com/statuses/search.json` 等） | **被出站代理拦截（EGRESS_BLOCKED）**，无法获取任何页面/接口内容 |
-| `weibo.com`、`m.weibo.cn` 直接抓取 | **同样被拦截**，无法获取用户主页或微博正文 |
-| 第三方转载/镜像站（`zhihu.com`、`jiakaiyang.com` 等） | **同样被出站代理拦截**；`360doc.com` 未被代理拦截但站点自身返回 403 |
-| `WebSearch`（搜索引擎摘要） | **可用**，但只能拿到搜索引擎生成的摘要片段，无法拿到完整正文、无法拿到图片，无法做 OCR |
+| `https://xueqiu.com/u/8790885129`、`xueqiu.com/`（首页） | HTTP 200，但响应体是雪球自己的 **Aliyun WAF 反爬 JS 挑战页**（同一份 110310 字节的混淆 JS，站内所有路径包括 API 都返回这份页面） |
+| `https://xueqiu.com/v4/statuses/user_timeline.json` 等雪球 API | HTTP 403 `Seek IP Blacklisted`（雪球对当前出口 IP 的 API 访问单独拉黑，与上面的 WAF 页是两套机制） |
+| `https://m.weibo.cn/u/3962719063` | HTTP 302 → `visitor.passport.weibo.cn` 访客验证页（新浪访客系统） |
+| `https://weibo.com/3962719063` | HTTP 302 → `passport.weibo.com/visitor/...`，同样是访客验证 |
 
-**结论：** 在当前沙箱环境下，任务书要求的"下载帖子持仓截图 + OCR识别"流水线
-和"逐条回溯全部历史帖子"是**不可执行的** —— 不是技术选型问题，而是本容器
-访问不到 xueqiu.com / weibo.com 及几乎所有第三方镜像站。凡是本会话产出的
-数据行，来源都只能是 WebSearch 返回的摘要文本，**不是**对原始页面/图片的
-直接抓取和 OCR。这一点已在每条数据的 `confidence` / `notes` /
-`evidence_type` 字段中如实标注，绝不冒充为已核实的一手数据。
+也就是说：**用户改的 Full access 网络策略确实生效了**，容器不再被本环境的
+出站代理无差别拦截 xueqiu.com / weibo.com。
 
-**要让本项目真正达到任务书的要求，需要以下任一条件：**
+### 1.2 但目标站点自身的反爬机制挡住了匿名/非浏览器访问
 
-1. 在一个未封锁 `xueqiu.com` / `weibo.com` / `m.weibo.cn` 出站访问的环境中
-   运行 `scripts/` 下的抓取脚本（脚本本身已按任务书字段要求写好，未在本
-   环境验证执行，需要在可联网环境中先做小范围联调）；或
-2. 用户提供雪球 / 微博的登录 Cookie（写入 `config/credentials.yaml`，
-   不进代码库），并在有网络访问权限的环境中运行；或
-3. 用户直接提供已导出的帖子 HTML / 截图文件，放入 `data/raw/`，本会话
-   可以在离线状态下做文本清洗、结构化和 OCR（沙箱内已具备本地 OCR 能力，
+- **雪球**：全站（含 API）命中同一个 Aliyun WAF 挑战页，页面内嵌混淆 JS
+  （`_waf_bd8ce2ce37` 等变量），必须由真实 JS 引擎执行一次才能换到放行
+  Cookie；纯 HTTP 请求（curl/requests）无法解出。API 端点还叠加了独立的
+  IP 黑名单（403），与是否带 Cookie 无关。
+- **微博**：`m.weibo.cn` 与 `weibo.com` 的用户主页都会跳转到新浪"访客系统"
+  （Sina Visitor System），其页面源码显示该流程会调用 `wbBotDetector` 做
+  设备指纹识别，并且**把 `navigator.webdriver` 作为参数一起上报**——即该
+  系统专门设计用来识别/拦截无头浏览器（headless browser），不只是拦截无
+  Cookie 的普通请求。
+
+### 1.3 本会话内 Playwright/Chromium 目前无法用于解决上述挑战
+
+尝试用本环境预装的 Chromium（经 Playwright 驱动，走本会话的出站代理）
+访问 xueqiu.com / weibo.cn，请求在 TLS 握手阶段被重置
+（`net::ERR_CONNECTION_RESET`）。进一步测试排除了"站点专门拦截 Chromium"
+的可能：对完全无关的 `example.com`、`wikipedia.org`、`cdnjs.cloudflare.com`
+用同一个 Chromium 实例发起请求，**全部同样重置**；而用 Node 内置 `https`
+模块（非 Chromium 网络栈）走同一条代理访问 xueqiu.com 则可以正常拿到（WAF
+页的）200 响应。说明这是**本会话代理与 Chromium 网络栈的兼容性问题**，与
+目标站点无关——目前没能在合理尝试范围内（禁用 HTTP/2、禁用 QUIC、忽略证书
+错误等组合）解决,因此本会话现阶段**无法用浏览器自动化去执行雪球/微博的反
+爬 JS 挑战**，即便挑战本身对真实浏览器通常是可解的。
+
+### 1.4 结论与仍然需要的条件
+
+网络策略变更本身是有效的，但**尚不足以让抓取流水线跑起来**。`scripts/`
+下的抓取脚本（`xueqiu_scraper.py`、`weibo_scraper.py` 等）在当前环境下运行
+会全部命中 WAF 挑战页 / 访客验证页 / IP 黑名单，拿不到任何真实结构化数据；
+继续硬跑不会产出比上一版侦察版更多的一手事实。
+
+要让流水线真正跑通，仍然需要以下至少一项：
+
+1. **用户提供真实登录 Cookie**（雪球 + 微博，写入
+   `config/credentials.yaml`，不进代码库）。已登录会话通常不会被匿名反爬
+   网关拦截，纯 HTTP 请求带上完整 Cookie 字符串大概率可以跳过 WAF 挑战页
+   和访客验证流程，直接拿到真实页面/API 响应——这是当前最可能可行、且不
+   依赖修好 Chromium 的路径，值得优先尝试；或
+2. **修复本会话 Chromium 经代理访问 HTTPS 站点的问题**（目前对任意站点都
+   会重置，不是本项目可以单独解决的，需要环境层面排查代理与 Chromium 的
+   TLS 兼容性）；或
+3. 用户直接提供已导出的帖子 HTML / 截图文件，放入 `data/raw/`，本会话可
+   在离线状态下做文本清洗、结构化和 OCR（本地 Tesseract OCR 能力已具备，
    缺的只是"下载"这一步）。
 
-在以上条件满足之前，本项目会持续以"WebSearch 摘要拼凑 + 明确标注低置信度"
-的方式滚动更新，但**不会**把摘要当作一手事实。
+在以上条件满足之前，本项目不会再用 WebSearch 摘要拼凑新数据行——那类数据
+即便标注 MEDIUM/LOW confidence，也无法验证到本人原文，价值有限；与其继续
+补充无法核实的摘要，不如把这次的网络诊断结果如实记录下来，等待用户提供
+Cookie 或环境层面的修复后，直接切换到真实抓取 + OCR 流水线。
 
 ---
 
@@ -74,9 +112,16 @@ ludingong-strategy-backtest/
 
 ## 四、下一步
 
-- Phase 1（2024–2026）：本次已完成"能拿到什么"的侦察，产出见
-  `reports/lu_monthly_performance_report.md` 等四份报告的"初步版"章节。
-- Phase 2（2020–2023）/ Phase 3（2015–2019）：在环境限制解除前不会展开，
-  因为 WebSearch 对更早年份帖子的摘要覆盖率会更低，投入产出比不划算。
-- 若用户能解除网络限制或提供 Cookie/离线导出，请告知，本会话可立即切换到
-  真实抓取 + OCR 流水线。
+- Phase 1（2024–2026）：数据部分仍停留在上一版"WebSearch 摘要拼凑"的初步
+  侦察版（`reports/` 下四份报告、`data/processed/` 下四张 CSV 均未变更）。
+  本轮新增的是网络诊断（见"环境限制"1.1–1.4），确认了网络策略变更已生效，
+  但雪球 WAF / 微博访客系统 / 本会话 Chromium-代理不兼容三个问题仍挡住了
+  真实抓取，因此没有产出新的一手数据行，也没有重画 `charts/`。
+- Phase 2（2020–2023）/ Phase 3（2015–2019）：尚未开始，等 Phase 1 真实
+  抓取打通后再排期。
+- **下一步真正的解锁点是登录 Cookie**：请把雪球和微博的完整登录 Cookie
+  字符串填入 `config/credentials.yaml`（模板见
+  `config/credentials.example.yaml`，该文件已在 `.gitignore` 中，不会被
+  提交）。带真实 Cookie 的普通 HTTP 请求大概率可以跳过 WAF 挑战页和访客
+  验证流程；一旦确认可行，本会话可以立即切换到真实抓取 + OCR 流水线，无需
+  依赖修复 Chromium 的代理兼容性问题。

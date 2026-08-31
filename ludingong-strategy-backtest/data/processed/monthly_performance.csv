@@ -1,0 +1,2 @@
+month,source_platform,source_url,beginning_asset,ending_asset,monthly_profit_amount,monthly_return_pct,ytd_return_pct,index_name,index_monthly_return_pct,excess_return_pct,cumulative_nav,cash_balance,dividend_received,notes,confidence
+2026-05 (月份为搜索摘要推断，未核实),xueqiu,https://xueqiu.com/u/8790885129,19892000 (=期末-当月盈利，反推非原文数字),19991000,99000,0.5,,上证指数,,1.56,,,,数字来自 WebSearch 对某条“游戏仓...PS图”帖子的摘要合成（“游戏仓收于1999.1万，本月盈利9.9万，月收益率0.5%，跑赢上证指数1.56%”），本会话未能直接抓取原帖核实措辞、月份归属和精确日期，亦未取得该帖的确切 permalink（source_url 为用户主页，非原帖链接）。needs_manual_review=true。,LOW

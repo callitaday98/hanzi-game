@@ -1,0 +1,7 @@
+requests>=2.31
+PyYAML>=6.0
+pytesseract>=0.3.10
+Pillow>=10.0
+# System dependency (not pip-installable): Tesseract OCR with the Chinese
+# Simplified language pack, e.g. on Debian/Ubuntu:
+#   apt-get install tesseract-ocr tesseract-ocr-chi-sim

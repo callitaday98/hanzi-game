@@ -1,0 +1,8 @@
+month,source_platform,source_url,stock_code,stock_name,shares,price,market_value,portfolio_weight_pct,cost_basis,unrealized_profit_amount,unrealized_profit_pct,sector,style_tag,confidence
+2024-03 (年份为搜索摘要推断，未核实),xueqiu,https://xueqiu.com/2399574566/285791401,,中国神华H,,,,(煤炭板块合计63.76%，个股权重未知),,,,煤炭,cycle_bottom;dividend_yield,LOW
+2024-03 (年份为搜索摘要推断，未核实),xueqiu,https://xueqiu.com/2399574566/285791401,,中煤能源H,,,,(煤炭板块合计63.76%，个股权重未知),,,,煤炭,cycle_bottom;dividend_yield,LOW
+2024-03 (年份为搜索摘要推断，未核实),xueqiu,https://xueqiu.com/2399574566/285791401,,淮北矿业,,,,(煤炭板块合计63.76%，个股权重未知),,,,煤炭,cycle_bottom;dividend_yield,LOW
+2024-03 (年份为搜索摘要推断，未核实),xueqiu,https://xueqiu.com/2399574566/285791401,,内蒙华电,,,,(电力板块合计28.1%，个股权重未知),,,,电力,dividend_yield;cycle_bottom,LOW
+2024-03 (年份为搜索摘要推断，未核实),xueqiu,https://xueqiu.com/2399574566/285791401,,华能国际电力股份,,,,(电力板块合计28.1%，个股权重未知),,,,电力,dividend_yield;cycle_bottom,LOW
+2024-03 (年份为搜索摘要推断，未核实),xueqiu,https://xueqiu.com/2399574566/285791401,,陕西能源,,,,(电力板块合计28.1%，个股权重未知),,,,电力,dividend_yield;cycle_bottom,LOW
+未知（第三方长期猜测，非特定月份）,third_party,https://xueqiu.com/1849325281/287438990,01030.HK,新城发展,,,,,,,,地产,hk_value,LOW
